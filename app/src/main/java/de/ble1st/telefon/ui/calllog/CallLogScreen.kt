@@ -329,22 +329,30 @@ private fun CallLogRow(group: CallLogGroup, expanded: Boolean, onToggle: () -> U
                 fontWeight = if (unseen) FontWeight.Bold else null,
             )
         }
-        AnimatedVisibility(expanded) { ExpandedActions(group, onDelete) }
+        AnimatedVisibility(expanded) { ExpandedActions(group, onDelete, vm) }
     }
 }
 
 @Composable
-private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit) {
+private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit, vm: CallLogViewModel) {
     val context = LocalContext.current
     val e = group.first
     var showHistory by rememberSaveable(group.key) { mutableStateOf(false) }
     // null = Sperren nicht möglich (nicht Standard-App) oder noch nicht geprüft
     var blocked by remember(e.number) { mutableStateOf<Boolean?>(null) }
+    // null = noch nicht geladen; dann zeigt der Verlauf zunächst die eigene Gruppe
+    var history by remember(e.number) { mutableStateOf<List<CallLogEntry>?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(e.number) {
         if (e.numberHidden) return@LaunchedEffect
         blocked = withContext(Dispatchers.IO) {
             if (BlockedNumbers.canBlock(context)) BlockedNumbers.isBlocked(context, e.number) else null
+        }
+    }
+    LaunchedEffect(showHistory, e.number) {
+        if (showHistory && !e.numberHidden && history == null) {
+            TLog.i(TAG, "Verlauf zur Nummer angefragt")
+            history = vm.historyFor(e.number)
         }
     }
     Column(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 8.dp)) {
@@ -375,12 +383,19 @@ private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit) {
             ActionButton(Icons.Filled.Delete, stringResource(R.string.action_delete), onClick = onDelete)
         }
         if (showHistory) {
-            group.entries.forEach { entry ->
+            val entries = history?.takeIf { it.isNotEmpty() } ?: group.entries
+            entries.forEach { entry ->
                 Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     TypeIcon(entry.type)
                     val duration = if (entry.durationSec > 0) " · " + DateUtils.formatElapsedTime(entry.durationSec) else ""
+                    val sim = vm.accountLabel(entry)?.let { " · $it" } ?: ""
+                    val whenText = DateUtils.formatDateTime(
+                        context,
+                        entry.date,
+                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
+                    )
                     Text(
-                        " ${typeLabel(entry.type)} · ${DateUtils.formatDateTime(context, entry.date, DateUtils.FORMAT_SHOW_TIME)}$duration",
+                        " ${typeLabel(entry.type)} · $whenText$duration$sim",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

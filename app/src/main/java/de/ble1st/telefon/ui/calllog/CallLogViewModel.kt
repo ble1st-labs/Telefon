@@ -111,6 +111,11 @@ class CallLogViewModel(app: Application) : AndroidViewModel(app) {
         MissedCallNotifier(getApplication()).cancel()
     }
 
+    /** Gesamter Verlauf einer Rufnummer über alle Tage – für „Verlauf“ im aufgeklappten Eintrag. */
+    suspend fun historyFor(number: String): List<CallLogEntry> = withContext(Dispatchers.IO) {
+        CallLogRepository.loadForNumber(getApplication(), number)
+    }
+
     /** Handle für den Rückruf über dieselbe SIM – nur, wenn es die SIM noch gibt. */
     fun callbackAccount(entry: CallLogEntry) =
         CallLogRepository.accountHandle(entry)?.takeIf { h -> _accounts.value.any { it.handle == h } }

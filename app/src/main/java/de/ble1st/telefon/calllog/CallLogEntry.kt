@@ -108,5 +108,9 @@ object CallLogGrouping {
     /** Schlüssel für Häufigkeits-Zählung, passend zu [sameNumber]. */
     fun numberKey(number: String): String = number.filter { it.isDigit() }.takeLast(MATCH_DIGITS)
 
+    /** Alle Einträge derselben Rufnummer – Grundlage des Verlaufs pro Nummer. Unterdrückte fallen weg. */
+    fun forNumber(entries: List<CallLogEntry>, number: String): List<CallLogEntry> =
+        if (number.filter { it.isDigit() }.isEmpty()) emptyList() else entries.filter { sameNumber(it.number, number) }
+
     private const val MATCH_DIGITS = 8
 }

@@ -449,6 +449,22 @@ app/src/main/java/de/ble1st/telefon/
 - ✅ Fremder DIAL-Intent füllt das Wählfeld vor, wählt nicht.
 - offen: alles mit echtem Netz (ausgehend, DTMF, Konferenz, RTT, Mailbox, Mit-Nachricht-ablehnen).
 
+### Phase 9 – Verlauf pro Nummer und SIM je Eintrag — 🔧 umgesetzt 2026-09-29, am Gerät noch nicht getestet
+Kritik an anderen Dialern (u. a. GrapheneOS): die „Verlauf“-Aktion zeigt nur die Anrufe des gerade angezeigten Tages, und es ist nicht sichtbar, über welche SIM ein Eintrag lief.
+- „Verlauf“ im aufgeklappten Eintrag lädt jetzt **alle** Anrufe derselben Rufnummer über alle Tage (`CallLogRepository.loadForNumber`): Scan der letzten 2000 Systemeinträge mit Nachfilter über `CallLogGrouping.forNumber`/`sameNumber`, damit Schreibweisen wie `+49 170 …` vs. `0170 …` sicher zusammentreffen. Kein `CONTENT_FILTER_URI`, weil dessen Fuzzy-Verhalten herstellerspezifisch ist.
+- Jede Verlaufszeile zeigt Art, **Datum + Uhrzeit** (abgekürzt), Dauer und – bei mehr als einer SIM – die **SIM-Bezeichnung** des Eintrags.
+- Unterdrückte Nummern (keine Nummer abfragbar) behalten die bisherige Tages-Ansicht der eigenen Gruppe.
+- Ins Log gehen nur Anzahlen und Laufzeiten, nie Nummern oder Namen.
+
+**Testkarte Phase 9:**
+| # | Aktion | Erwartet | Log |
+|---|---|---|---|
+| 1 | Kontakt mit Anrufen an mehreren Tagen (unterschiedliche Schreibweise der Nummer) → Eintrag antippen → „Verlauf“ | alle Anrufe dieser Nummer über alle Tage, je mit Datum/Uhrzeit, Dauer und SIM | `Verlauf zur Nummer angefragt`, `Verlauf zur Nummer: N von M Einträgen in … ms` |
+| 2 | Doppel-SIM: Anruf über SIM 2 tätigen, Eintrag aufklappen → „Verlauf“ | SIM-Kürzel in der betreffenden Zeile | `Verlauf zur Nummer: …` |
+| 3 | Einzel-SIM: gleicher Ablauf | keine SIM-Angabe in den Zeilen (wie bisher in der Gruppenzeile) | — |
+| 4 | Unterdrückte Nummer aufklappen → „Verlauf“ | nur die Anrufe der eigenen Gruppe wie bisher | kein `Verlauf zur Nummer angefragt` |
+| 5 | Nummer mit Anrufen von vor >2000 Einträgen | Verlauf zeigt die ältesten im Scan-Fenster (Grenze bewusst, Log verrät M) | `Verlauf zur Nummer: N von 2000 …` |
+
 ### Später (nicht in diesem Plan)
 - **SIP/VoIP** mit Linphone für Asterisk und Co. (eigenes Konzept: Core-Telecom Self-Managed, TLS/SRTP/ZRTP, UnifiedPush, Build-Variante).
 - Anrufnotizen, verschlüsselter Export der Einstellungen, Routing-Regeln im Detail, Transkription.
