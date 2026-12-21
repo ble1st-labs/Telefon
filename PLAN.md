@@ -465,6 +465,14 @@ Kritik an anderen Dialern (u. a. GrapheneOS): die „Verlauf“-Aktion zeigt nur
 | 4 | Unterdrückte Nummer aufklappen → „Verlauf“ | nur die Anrufe der eigenen Gruppe wie bisher | kein `Verlauf zur Nummer angefragt` |
 | 5 | Nummer mit Anrufen von vor >2000 Einträgen | Verlauf zeigt die ältesten im Scan-Fenster (Grenze bewusst, Log verrät M) | `Verlauf zur Nummer: N von 2000 …` |
 
+**Emulatortest 2026-12-21 (AVD, Android 15, 2048 MB RAM, 1 vCPU, x86_64-TCG ohne KVM; Karte #1/#3, einzeln):**
+- ✅ Einrichtung: Rolle DIALER per `telecom set-default-dialer` + `cmd role add-role-holder`, Berechtigungen per `pm grant`.
+- ✅ Simulierte Anrufe über die Emulator-Konsole (`gsm call/accept/cancel`): ein verpasster Anruf von `+49 1701…` und ein angenommener (46 s) von derselben Nummer in anderer Schreibweise.
+- ✅ Anrufliste gruppiert beide Schreibweisen zu einem Eintrag „01701234567 (2)“.
+- ✅ „Verlauf“ zeigt beide Anrufe mit Art, Datum/Uhrzeit und Dauer: „Eingehend · Dec 21, 9:49 AM · 00:46“ und „Verpasst · Dec 21, 9:47 AM“; Log: `Verlauf zur Nummer angefragt`, `Verlauf zur Nummer: 2 von 2 Einträgen in 1224 ms`.
+- ✅ Kein SIM-Kürzel in den Zeilen (eine SIM), keine Nummern im Log (Redaktion).
+- offen: Doppel-SIM (Karte #2), unterdrückte Nummern (Karte #4), >2000 Einträge (Karte #5) und das echte Netz.
+
 ### Später (nicht in diesem Plan)
 - **SIP/VoIP** mit Linphone für Asterisk und Co. (eigenes Konzept: Core-Telecom Self-Managed, TLS/SRTP/ZRTP, UnifiedPush, Build-Variante).
 - Anrufnotizen, verschlüsselter Export der Einstellungen, Routing-Regeln im Detail, Transkription.
