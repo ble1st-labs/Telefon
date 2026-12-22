@@ -108,5 +108,28 @@ object CallLogGrouping {
     /** Schlüssel für Häufigkeits-Zählung, passend zu [sameNumber]. */
     fun numberKey(number: String): String = number.filter { it.isDigit() }.takeLast(MATCH_DIGITS)
 
+    /** Alle Einträge derselben Rufnummer – Grundlage des Verlaufs pro Nummer. Unterdrückte fallen weg. */
+    fun forNumber(entries: List<CallLogEntry>, number: String): List<CallLogEntry> =
+        if (number.filter { it.isDigit() }.isEmpty()) emptyList() else entries.filter { sameNumberExact(it.number, number) }
+
+    /**
+     * Strenger Abgleich für den Verlauf (Codacy-Review): vollständige Ziffernfolgen statt nur
+     * der letzten [MATCH_DIGITS] Stellen, damit getrennte Rufnummern mit gemeinsamen Endziffern
+     * (etwa 0170 … und 0160 … mit gleichem Teilnehmeranteil) nicht durcheinandergeraten.
+     * Nationale (führende 0) und internationale (+49 …) Schreibweise – auch mit eingeklammerter
+     * Null (+49 (0) …) – zählt weiter als dieselbe Nummer. Die Gruppenbildung behält
+     * [sameNumber] mit den letzten Stellen.
+     */
+    fun sameNumberExact(a: String, b: String): Boolean {
+        val da = a.filter { it.isDigit() }
+        val db = b.filter { it.isDigit() }
+        if (da.isEmpty() || db.isEmpty()) return false
+        return da == db || nationalvariante(da) == nationalvariante(db)
+    }
+
+    /** Ziffern ohne nationale Führungsnulle und ohne Landescode-Präfix (49). */
+    private fun nationalvariante(ziffern: String): String =
+        ziffern.removePrefix("0").removePrefix("49").removePrefix("0")
+
     private const val MATCH_DIGITS = 8
 }

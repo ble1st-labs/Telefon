@@ -49,6 +49,11 @@ class CallLogViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Zählt bei jedem Neuladen der Liste hoch – der Verlauf im Eintrag lädt damit neu, statt
+     *  einen veralteten Cache zu zeigen (Codacy-Review: Löschen/neuer Anruf blieben sonst stale). */
+    private val _revision = MutableStateFlow(0)
+    val revision: StateFlow<Int> = _revision.asStateFlow()
+
     private val _accounts = MutableStateFlow<List<PhoneAccounts.Account>>(emptyList())
     val accounts: StateFlow<List<PhoneAccounts.Account>> = _accounts.asStateFlow()
 
@@ -81,7 +86,10 @@ class CallLogViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             .flowOn(Dispatchers.IO)
-            .onEach { _state.value = it }
+            .onEach {
+                _state.value = it
+                _revision.value++
+            }
             .launchIn(viewModelScope)
     }
 
@@ -109,6 +117,11 @@ class CallLogViewModel(app: Application) : AndroidViewModel(app) {
     fun markMissedSeen() = viewModelScope.launch(Dispatchers.IO) {
         CallLogRepository.markMissedRead(getApplication())
         MissedCallNotifier(getApplication()).cancel()
+    }
+
+    /** Gesamter Verlauf einer Rufnummer über alle Tage – für „Verlauf“ im aufgeklappten Eintrag. */
+    suspend fun historyFor(number: String): List<CallLogEntry> = withContext(Dispatchers.IO) {
+        CallLogRepository.loadForNumber(getApplication(), number)
     }
 
     /** Handle für den Rückruf über dieselbe SIM – nur, wenn es die SIM noch gibt. */

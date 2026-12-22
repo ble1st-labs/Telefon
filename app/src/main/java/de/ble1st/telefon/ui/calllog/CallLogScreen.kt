@@ -2,6 +2,7 @@ package de.ble1st.telefon.ui.calllog
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import de.ble1st.telefon.blocked.BlockedNumbers
 import de.ble1st.telefon.ui.blocking.addResultText
@@ -329,22 +330,33 @@ private fun CallLogRow(group: CallLogGroup, expanded: Boolean, onToggle: () -> U
                 fontWeight = if (unseen) FontWeight.Bold else null,
             )
         }
-        AnimatedVisibility(expanded) { ExpandedActions(group, onDelete) }
+        AnimatedVisibility(expanded) { ExpandedActions(group, onDelete, vm) }
     }
 }
 
 @Composable
-private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit) {
+private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit, vm: CallLogViewModel) {
     val context = LocalContext.current
     val e = group.first
     var showHistory by rememberSaveable(group.key) { mutableStateOf(false) }
     // null = Sperren nicht möglich (nicht Standard-App) oder noch nicht geprüft
     var blocked by remember(e.number) { mutableStateOf<Boolean?>(null) }
+    // null = noch nicht geladen; dann zeigt der Verlauf zunächst die eigene Gruppe
+    var history by remember(e.number) { mutableStateOf<List<CallLogEntry>?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(e.number) {
         if (e.numberHidden) return@LaunchedEffect
         blocked = withContext(Dispatchers.IO) {
             if (BlockedNumbers.canBlock(context)) BlockedNumbers.isBlocked(context, e.number) else null
+        }
+    }
+    // Stand der Anrufliste: aendert sie sich waehrend der Verlauf offen ist (neuer Anruf,
+    // Loeschen), laedt der Effekt neu - ein alter Cache waere sonst stale (Codacy-Review).
+    val logRevision = vm.revision.collectAsState().value
+    LaunchedEffect(showHistory, e.number, logRevision) {
+        if (showHistory && !e.numberHidden) {
+            TLog.i(TAG, "Verlauf zur Nummer angefragt")
+            history = vm.historyFor(e.number)
         }
     }
     Column(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, bottom = 8.dp)) {
@@ -375,16 +387,8 @@ private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit) {
             ActionButton(Icons.Filled.Delete, stringResource(R.string.action_delete), onClick = onDelete)
         }
         if (showHistory) {
-            group.entries.forEach { entry ->
-                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TypeIcon(entry.type)
-                    val duration = if (entry.durationSec > 0) " · " + DateUtils.formatElapsedTime(entry.durationSec) else ""
-                    Text(
-                        " ${typeLabel(entry.type)} · ${DateUtils.formatDateTime(context, entry.date, DateUtils.FORMAT_SHOW_TIME)}$duration",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
+            val entries = history?.takeIf { it.isNotEmpty() } ?: group.entries
+            HistoryRows(entries, vm)
         }
     }
 }
@@ -398,7 +402,7 @@ private fun ActionButton(icon: ImageVector, label: String, onClick: () -> Unit) 
 }
 
 @Composable
-private fun TypeIcon(type: CallType) {
+internal fun TypeIcon(type: CallType) {
     val (icon, tint) = when (type) {
         CallType.INCOMING -> Icons.AutoMirrored.Filled.CallReceived to MaterialTheme.colorScheme.primary
         CallType.OUTGOING -> Icons.AutoMirrored.Filled.CallMade to MaterialTheme.colorScheme.primary
@@ -413,7 +417,7 @@ private fun TypeIcon(type: CallType) {
 }
 
 @Composable
-private fun typeLabel(type: CallType): String = stringResource(
+internal fun typeLabel(type: CallType): String = stringResource(
     when (type) {
         CallType.INCOMING -> R.string.calltype_incoming
         CallType.OUTGOING -> R.string.calltype_outgoing

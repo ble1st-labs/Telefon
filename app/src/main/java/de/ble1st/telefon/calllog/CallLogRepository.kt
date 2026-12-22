@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.callbackFlow
  */
 object CallLogRepository {
     private const val TAG = "CallLog"
+    private const val NUMBER_SCAN_LIMIT = 2000
 
     private val PROJECTION = arrayOf(
         CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.NUMBER_PRESENTATION, CallLog.Calls.CACHED_NAME,
@@ -58,6 +59,24 @@ object CallLogRepository {
         val named = ContactNameCache.fill(context, entries)
         TLog.d(TAG, "${named.size} Einträge geladen (Limit $limit, Filter ${onlyType ?: "alle"}) in ${(System.nanoTime() - started) / 1_000_000} ms")
         return named
+    }
+
+    /** Gesamter Verlauf einer Rufnummer über alle Tage – Scan mit Nachfilter, damit Schreibweisen wie `+49 170 …` vs. `0170 …` sicher zusammentreffen. */
+    // Absicht: ein Fehler aus Framework oder OEM-Providern darf das Telefon nie abbrechen.
+    @Suppress("TooGenericExceptionCaught")
+    fun loadForNumber(context: Context, number: String, scanLimit: Int = NUMBER_SCAN_LIMIT): List<CallLogEntry> {
+        if (!canRead(context)) return emptyList()
+        val started = System.nanoTime()
+        val entries = try {
+            val uri = CallLog.Calls.CONTENT_URI.buildUpon().appendQueryParameter(CallLog.Calls.LIMIT_PARAM_KEY, scanLimit.toString()).build()
+            context.contentResolver.query(uri, PROJECTION, null, null, CallLog.Calls.DEFAULT_SORT_ORDER)?.use(::readAll).orEmpty()
+        } catch (t: Throwable) {
+            TLog.e(TAG, "Verlauf zur Nummer nicht lesbar", t)
+            emptyList()
+        }
+        val matches = ContactNameCache.fill(context, CallLogGrouping.forNumber(entries, number))
+        TLog.d(TAG, "Verlauf zur Nummer: ${matches.size} von ${entries.size} Einträgen in ${(System.nanoTime() - started) / 1_000_000} ms")
+        return matches
     }
 
     /** Neue verpasste Anrufe (noch nicht angesehen) – Grundlage der eigenen Benachrichtigung. */
