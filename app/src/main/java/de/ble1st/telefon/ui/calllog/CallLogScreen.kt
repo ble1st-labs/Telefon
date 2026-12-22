@@ -384,22 +384,29 @@ private fun ExpandedActions(group: CallLogGroup, onDelete: () -> Unit, vm: CallL
         }
         if (showHistory) {
             val entries = history?.takeIf { it.isNotEmpty() } ?: group.entries
-            entries.forEach { entry ->
-                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TypeIcon(entry.type)
-                    val duration = if (entry.durationSec > 0) " · " + DateUtils.formatElapsedTime(entry.durationSec) else ""
-                    val sim = vm.accountLabel(entry)?.let { " · $it" } ?: ""
-                    val whenText = DateUtils.formatDateTime(
-                        context,
-                        entry.date,
-                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
-                    )
-                    Text(
-                        " ${typeLabel(entry.type)} · $whenText$duration$sim",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
+            HistoryRows(entries, vm)
+        }
+    }
+}
+
+/** Verlaufszeilen im aufgeklappten Eintrag: Art, Datum + Uhrzeit, Dauer und SIM-Kuerzel. */
+@Composable
+private fun HistoryRows(entries: List<CallLogEntry>, vm: CallLogViewModel) {
+    val context = LocalContext.current
+    entries.forEach { entry ->
+        Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            TypeIcon(entry.type)
+            val duration = if (entry.durationSec > 0) " · " + DateUtils.formatElapsedTime(entry.durationSec) else ""
+            val sim = vm.accountLabel(entry)?.let { " · $it" } ?: ""
+            val whenText = DateUtils.formatDateTime(
+                context,
+                entry.date,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
+            )
+            Text(
+                " ${typeLabel(entry.type)} · $whenText$duration$sim",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
