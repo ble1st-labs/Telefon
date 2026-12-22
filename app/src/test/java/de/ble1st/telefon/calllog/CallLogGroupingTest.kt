@@ -92,9 +92,24 @@ class CallLogGroupingTest {
             entry("030123456", at(2026, 9, 28, 11)),
             entry("", at(2026, 9, 28, 10), presentation = CallLog.Calls.PRESENTATION_RESTRICTED),
             entry("01709999999", at(2026, 9, 27, 9)),
+            // Codacy-Fall: getrennte Nummer (anderer Telefonvorwahl-Teil), die sich mit
+            // 0170 1234567 die letzten acht Stellen teilt - darf nicht im Verlauf auftauchen.
+            entry("01601234567", at(2026, 9, 26, 6)),
         )
         val result = CallLogGrouping.forNumber(wanted + others, "01701234567")
         assertEquals(wanted, result)
+    }
+
+    @Test
+    fun sameNumberExactSeparatesSharedTailDigitsButJoinsNationalSpellings() {
+        // nationale und internationale Schreibweise (auch mit eingeklammerter Null) ist gleich
+        assertTrue(CallLogGrouping.sameNumberExact("+49 170 1234567", "01701234567"))
+        assertTrue(CallLogGrouping.sameNumberExact("0170/1234567", "+49 (0) 170 1234567"))
+        // getrennte Nummern mit gemeinsamen Endziffern bleiben getrennt
+        assertFalse(CallLogGrouping.sameNumberExact("01701234567", "01601234567"))
+        assertFalse(CallLogGrouping.sameNumberExact("01701234567", "01709999999"))
+        // unterdrückte/leere Nummern matchen nie
+        assertFalse(CallLogGrouping.sameNumberExact("", "01701234567"))
     }
 
     @Test

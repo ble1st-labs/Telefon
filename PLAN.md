@@ -451,7 +451,8 @@ app/src/main/java/de/ble1st/telefon/
 
 ### Phase 9 – Verlauf pro Nummer und SIM je Eintrag — 🔧 umgesetzt 2026-09-29, am Gerät noch nicht getestet
 Kritik an anderen Dialern (u. a. GrapheneOS): die „Verlauf“-Aktion zeigt nur die Anrufe des gerade angezeigten Tages, und es ist nicht sichtbar, über welche SIM ein Eintrag lief.
-- „Verlauf“ im aufgeklappten Eintrag lädt jetzt **alle** Anrufe derselben Rufnummer über alle Tage (`CallLogRepository.loadForNumber`): Scan der letzten 2000 Systemeinträge mit Nachfilter über `CallLogGrouping.forNumber`/`sameNumber`, damit Schreibweisen wie `+49 170 …` vs. `0170 …` sicher zusammentreffen. Kein `CONTENT_FILTER_URI`, weil dessen Fuzzy-Verhalten herstellerspezifisch ist.
+- „Verlauf“ im aufgeklappten Eintrag lädt jetzt **alle** Anrufe derselben Rufnummer über alle Tage (`CallLogRepository.loadForNumber`): Scan der letzten 2000 Systemeinträge mit Nachfilter über `CallLogGrouping.forNumber`/`sameNumberExact` – vollständige Ziffern statt nur der letzten acht Stellen, damit getrennte Nummern mit gemeinsamem Ende nicht durcheinandergeraten; nationale (`0…`) und internationale (`+49 …`, auch `+49 (0) …`) Schreibweise zählt als gleich. Kein `CONTENT_FILTER_URI`, weil dessen Fuzzy-Verhalten herstellerspezifisch ist.
+- Der Verlauf hält **keinen veralteten Cache** (Codacy-Review): `CallLogViewModel.revision` zählt bei jedem Neuladen der Anrufliste hoch, der Ladeeffekt hängt daran und lädt bei jeder Änderung (neuer Anruf, Löschen) neu.
 - Jede Verlaufszeile zeigt Art, **Datum + Uhrzeit** (abgekürzt), Dauer und – bei mehr als einer SIM – die **SIM-Bezeichnung** des Eintrags.
 - Unterdrückte Nummern (keine Nummer abfragbar) behalten die bisherige Tages-Ansicht der eigenen Gruppe.
 - Ins Log gehen nur Anzahlen und Laufzeiten, nie Nummern oder Namen.
