@@ -9,6 +9,11 @@ on:
 # letzten Release lesen und dieselbe Version bzw. denselben Tag erzeugen.
 concurrency:
   group: release
+  # Ohne queue haelt GitHub pro Gruppe nur EINEN wartenden Run bereit - jeder
+  # neuere verwirft ihn, schnelle Tag-Pushs blieben so ohne Release. queue: max
+  # laesst bis zu 100 Laeufe warten (Codacy-Review); dafuer muss
+  # cancel-in-progress false bleiben.
+  queue: max
   cancel-in-progress: false
 
 permissions:
@@ -50,13 +55,16 @@ jobs:
           CODE=1
           if [ -n "${LETZTER:-}" ]; then
             NOTIZ="$(gh release view "$LETZTER" --repo "$GITHUB_REPOSITORY" --json notes --jq '.notes')"
-            VORHER="${NOTIZ##*versionCode }"
-            VORHER="${VORHER%%[!0-9]*}"
-            if [ -z "$VORHER" ]; then
-              echo "::error::versionCode aus den Notizen von $LETZTER nicht lesbar - Abbruch statt Rueckfall auf 1 (Codacy-Review: nicht-monoton)." >&2
+            # Expliziter Marker statt Textschnipserei: Ohne 'versionCode <Zahl>'
+            # koennte eine beliebige Zahl aus den Notizen (etwa eine Jahreszahl)
+            # als Code durchgehen. Fehlt der Marker oder ist er ungueltig, wird
+            # abgebrochen - kein Rueckgriff auf eine fremde Zahl (Codacy-Review).
+            MARKE="$(grep -oE 'versionCode [0-9]+' <<<"$NOTIZ" | tail -1 || true)"
+            if [ -z "$MARKE" ]; then
+              echo "::error::Kein gueltiger versionCode-Marker 'versionCode <Zahl>' in den Notizen von $LETZTER - Abbruch statt Rueckfall auf 1 (Codacy-Review)." >&2
               exit 1
             fi
-            CODE=$(( VORHER + 1 ))
+            CODE=$(( ${MARKE#versionCode } + 1 ))
           fi
           echo "RELEASE_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
